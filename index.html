@@ -1,0 +1,1045 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>DMA Communication — Live Ephemeral</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --dma-teal: #008069;
+      --dma-teal-dark: #006654;
+      --dma-green: #25D366;
+      --dma-bg: #f0f2f5;
+      --dma-surface: #ffffff;
+      --dma-surface-alt: #f7f8fa;
+      --dma-text: #111b21;
+      --dma-muted: #667781;
+      --dma-border: #e9edef;
+      --dma-chat-bg: #efeae2;
+      --dma-bubble-out: #d9fdd3;
+      --dma-bubble-in: #ffffff;
+    }
+    .dark {
+      --dma-teal: #202c33;
+      --dma-teal-dark: #111b21;
+      --dma-green: #00a884;
+      --dma-bg: #0b141a;
+      --dma-surface: #111b21;
+      --dma-surface-alt: #202c33;
+      --dma-text: #e9edef;
+      --dma-muted: #8696a0;
+      --dma-border: #222d34;
+      --dma-chat-bg: #0b141a;
+      --dma-bubble-out: #005c4b;
+      --dma-bubble-in: #202c33;
+    }
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      font-family: 'Inter', 'Noto Sans Bengali', system-ui, -apple-system, sans-serif;
+      background-color: var(--dma-bg);
+      color: var(--dma-text);
+      margin: 0;
+      padding: 0;
+      height: 100dvh;
+      overflow: hidden;
+    }
+    .chat-wallpaper {
+      background-color: var(--dma-chat-bg);
+      background-image: radial-gradient(rgba(128, 128, 128, 0.12) 1px, transparent 1px);
+      background-size: 18px 18px;
+    }
+    .scrollbar-thin::-webkit-scrollbar {
+      width: 5px;
+    }
+    .scrollbar-thin::-webkit-scrollbar-thumb {
+      background: rgba(134, 150, 160, 0.35);
+      border-radius: 9999px;
+    }
+    @keyframes pulseRing {
+      0% { transform: scale(0.95); opacity: 0.7; }
+      70% { transform: scale(1.2); opacity: 0; }
+      100% { transform: scale(1.2); opacity: 0; }
+    }
+    .pulse-ring {
+      animation: pulseRing 1.8s infinite;
+    }
+    @keyframes fadeOutBubble {
+      0% { opacity: 1; transform: scale(1); }
+      100% { opacity: 0; transform: scale(0.92); }
+    }
+    .vanishing {
+      animation: fadeOutBubble 0.3s ease forwards;
+    }
+  </style>
+</head>
+<body class="flex items-center justify-center">
+  <div id="appShell" class="relative w-full h-full sm:h-[92dvh] sm:max-w-[430px] sm:rounded-3xl sm:shadow-2xl sm:border overflow-hidden flex flex-col" style="background-color: var(--dma-surface); border-color: var(--dma-border);">
+
+    <!-- MAIN LIST VIEW -->
+    <div id="mainView" class="flex flex-col h-full w-full">
+      <header class="px-4 pt-3 pb-2.5 flex items-center justify-between shrink-0 text-white" style="background-color: var(--dma-teal);">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm shadow-sm shrink-0" style="background-color: var(--dma-green); color: #0b141a;">
+            DMA
+          </div>
+          <div class="min-w-0">
+            <h1 class="text-base font-bold leading-tight tracking-tight truncate">DMA Communication</h1>
+            <p class="text-[11px] opacity-85 leading-none flex items-center gap-1 mt-0.5">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-300 inline-block"></span>
+              <span>লাইভ মোড • <span id="globalTimerBadge">১০ সেকেন্ড</span> অটো-ডিলিট</span>
+            </p>
+          </div>
+        </div>
+        <div class="flex items-center gap-0.5 shrink-0">
+          <button id="wipeAllBtn" type="button" title="সব ডেটা এখনই মুছুন" class="p-2 rounded-full hover:bg-white/10 transition text-amber-200">
+            <i data-lucide="flame" class="w-5 h-5"></i>
+          </button>
+          <button id="themeToggleBtn" type="button" title="থিম পরিবর্তন করুন" class="p-2 rounded-full hover:bg-white/10 transition">
+            <i data-lucide="moon" class="w-5 h-5"></i>
+          </button>
+          <button id="profileBtn" type="button" title="সেটিংস ও টাইমার" class="p-2 rounded-full hover:bg-white/10 transition">
+            <i data-lucide="sliders-horizontal" class="w-5 h-5"></i>
+          </button>
+        </div>
+      </header>
+
+      <!-- Live Ephemeral Banner -->
+      <div class="px-3 py-1.5 text-[11px] flex items-center justify-between border-b shrink-0" style="background-color: var(--dma-surface-alt); border-color: var(--dma-border); color: var(--dma-muted);">
+        <span class="flex items-center gap-1.5">
+          <i data-lucide="shield-check" class="w-3.5 h-3.5 text-emerald-500"></i>
+          <span>জিরো-মেমোরি: বের হলেই সব মুছে যাবে</span>
+        </span>
+        <button id="timerQuickBtn" type="button" class="font-semibold text-emerald-600 hover:underline">টাইমার বদলান</button>
+      </div>
+
+      <div id="searchBarWrap" class="px-3 py-2 border-b shrink-0 space-y-2" style="background-color: var(--dma-surface); border-color: var(--dma-border);">
+        <div class="relative flex items-center">
+          <i data-lucide="search" class="w-4 h-4 absolute left-3" style="color: var(--dma-muted);"></i>
+          <input id="searchInput" type="text" placeholder="চ্যাট বা নাম খুঁজুন..." class="w-full pl-9 pr-8 py-2 rounded-full text-sm outline-none transition" style="background-color: var(--dma-surface-alt); color: var(--dma-text);" />
+          <button id="clearSearchBtn" type="button" class="hidden absolute right-2.5 p-1 rounded-full" style="color: var(--dma-muted);">
+            <i data-lucide="x" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
+        <div id="filterChips" class="flex items-center gap-2 text-xs font-medium">
+          <button type="button" data-filter="all" class="filter-chip px-3 py-1 rounded-full transition">সব</button>
+          <button type="button" data-filter="unread" class="filter-chip px-3 py-1 rounded-full transition">অপঠিত</button>
+          <button type="button" data-filter="group" class="filter-chip px-3 py-1 rounded-full transition">গ্রুপ</button>
+        </div>
+      </div>
+
+      <main id="tabContent" class="flex-1 overflow-y-auto scrollbar-thin" style="background-color: var(--dma-surface);"></main>
+
+      <button id="fabBtn" type="button" class="absolute bottom-20 right-4 w-13 h-13 p-3.5 rounded-2xl shadow-lg text-white flex items-center justify-center transition transform active:scale-95 hover:brightness-105" style="background-color: #00a884;">
+        <i id="fabIcon" data-lucide="message-square-plus" class="w-6 h-6"></i>
+      </button>
+
+      <nav class="grid grid-cols-3 border-t shrink-0 py-1.5" style="background-color: var(--dma-surface); border-color: var(--dma-border);">
+        <button type="button" data-tab="chats" class="nav-tab flex flex-col items-center justify-center py-1 gap-0.5 text-xs font-medium transition">
+          <div class="relative px-4 py-1 rounded-full nav-pill">
+            <i data-lucide="message-circle" class="w-5 h-5"></i>
+            <span id="unreadTotalBadge" class="hidden absolute -top-0.5 right-1.5 min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold text-white flex items-center justify-center" style="background-color: #00a884;">0</span>
+          </div>
+          <span>চ্যাটস</span>
+        </button>
+        <button type="button" data-tab="status" class="nav-tab flex flex-col items-center justify-center py-1 gap-0.5 text-xs font-medium transition">
+          <div class="px-4 py-1 rounded-full nav-pill">
+            <i data-lucide="circle-dot" class="w-5 h-5"></i>
+          </div>
+          <span>স্ট্যাটাস</span>
+        </button>
+        <button type="button" data-tab="calls" class="nav-tab flex flex-col items-center justify-center py-1 gap-0.5 text-xs font-medium transition">
+          <div class="px-4 py-1 rounded-full nav-pill">
+            <i data-lucide="phone" class="w-5 h-5"></i>
+          </div>
+          <span>কল</span>
+        </button>
+      </nav>
+    </div>
+
+    <!-- ACTIVE CHAT CONVERSATION VIEW -->
+    <div id="chatView" class="hidden flex-col h-full w-full absolute inset-0 z-20" style="background-color: var(--dma-surface);">
+      <header class="px-2.5 py-2.5 flex items-center justify-between shrink-0 text-white shadow-sm" style="background-color: var(--dma-teal);">
+        <div class="flex items-center gap-2 min-w-0">
+          <button id="backToListBtn" type="button" title="বের হন (মেসেজ মুছে যাবে)" class="p-1.5 rounded-full hover:bg-white/10 transition shrink-0">
+            <i data-lucide="arrow-left" class="w-5 h-5"></i>
+          </button>
+          <div id="chatHeaderAvatar" class="w-9 h-9 rounded-full flex items-center justify-center font-semibold text-sm shrink-0 text-white"></div>
+          <div class="min-w-0">
+            <h2 id="chatHeaderName" class="text-sm font-semibold truncate"></h2>
+            <p id="chatHeaderStatus" class="text-[11px] opacity-85 truncate"></p>
+          </div>
+        </div>
+        <div class="flex items-center gap-0.5 shrink-0">
+          <button id="chatTimerPill" type="button" class="px-2 py-1 rounded-full bg-white/15 text-[11px] font-semibold flex items-center gap-1 hover:bg-white/25 transition">
+            <i data-lucide="timer" class="w-3.5 h-3.5"></i>
+            <span id="chatTimerLabel">10s</span>
+          </button>
+          <button id="videoCallBtn" type="button" title="ভিডিও কল" class="p-2 rounded-full hover:bg-white/10 transition">
+            <i data-lucide="video" class="w-5 h-5"></i>
+          </button>
+          <button id="voiceCallBtn" type="button" title="অডিও কল" class="p-2 rounded-full hover:bg-white/10 transition">
+            <i data-lucide="phone" class="w-5 h-5"></i>
+          </button>
+        </div>
+      </header>
+
+      <!-- Ephemeral Notice Strip inside Chat -->
+      <div class="px-3 py-1 text-[11px] text-center border-b shrink-0" style="background-color: var(--dma-surface-alt); border-color: var(--dma-border); color: var(--dma-muted);">
+        সিন করার <strong id="stripTimerText">১০ সেকেন্ড</strong> পর মেসেজ অটো-ডিলিট হবে • ব্যাক করলে চ্যাট খালি হবে
+      </div>
+
+      <div id="messagesContainer" class="flex-1 overflow-y-auto p-3 space-y-2 chat-wallpaper scrollbar-thin"></div>
+
+      <div id="emojiTray" class="hidden px-3 py-2 border-t flex items-center gap-2 overflow-x-auto shrink-0" style="background-color: var(--dma-surface); border-color: var(--dma-border);">
+        <button type="button" class="emoji-btn text-xl hover:scale-110 transition">😊</button>
+        <button type="button" class="emoji-btn text-xl hover:scale-110 transition">😂</button>
+        <button type="button" class="emoji-btn text-xl hover:scale-110 transition">❤️</button>
+        <button type="button" class="emoji-btn text-xl hover:scale-110 transition">👍</button>
+        <button type="button" class="emoji-btn text-xl hover:scale-110 transition">🙏</button>
+        <button type="button" class="emoji-btn text-xl hover:scale-110 transition">🎉</button>
+        <button type="button" class="emoji-btn text-xl hover:scale-110 transition">🔥</button>
+        <button type="button" class="emoji-btn text-xl hover:scale-110 transition">👋</button>
+      </div>
+
+      <footer class="p-2 flex items-end gap-2 shrink-0" style="background-color: var(--dma-chat-bg);">
+        <div class="flex-1 flex items-center gap-1.5 px-3 py-1.5 rounded-3xl shadow-sm" style="background-color: var(--dma-surface);">
+          <button id="emojiToggleBtn" type="button" class="p-1.5 rounded-full transition" style="color: var(--dma-muted);">
+            <i data-lucide="smile" class="w-5 h-5"></i>
+          </button>
+          <input id="messageInput" type="text" placeholder="লাইভ মেসেজ লিখুন..." class="flex-1 bg-transparent text-sm py-1.5 outline-none" style="color: var(--dma-text);" />
+          <button id="attachBtn" type="button" title="ফাইল বা লোকেশন পাঠান" class="p-1.5 rounded-full transition" style="color: var(--dma-muted);">
+            <i data-lucide="paperclip" class="w-5 h-5"></i>
+          </button>
+        </div>
+        <button id="sendMsgBtn" type="button" class="w-11 h-11 rounded-full text-white flex items-center justify-center shadow-md shrink-0 transition active:scale-95" style="background-color: #00a884;">
+          <i data-lucide="send" class="w-5 h-5"></i>
+        </button>
+      </footer>
+    </div>
+
+    <!-- CALL OVERLAY MODAL -->
+    <div id="callModal" class="hidden absolute inset-0 z-40 flex-col items-center justify-between py-12 px-6 text-white" style="background: linear-gradient(160deg, #0b3b32 0%, #071917 100%);">
+      <div class="text-center space-y-1">
+        <p id="callTypeLabel" class="text-xs uppercase tracking-widest text-emerald-300 font-semibold">DMA লাইভ অডিও কল</p>
+        <h3 id="callContactName" class="text-2xl font-bold"></h3>
+        <p id="callTimer" class="text-sm text-emerald-100/80">কলিং...</p>
+        <p class="text-[11px] text-emerald-200/70 pt-1">কল শেষ হওয়ার ১০ সেকেন্ড পর হিস্ট্রি মুছে যাবে</p>
+      </div>
+      <div class="relative flex items-center justify-center">
+        <div class="absolute w-36 h-36 rounded-full bg-emerald-400/20 pulse-ring"></div>
+        <div id="callAvatar" class="w-28 h-28 rounded-full flex items-center justify-center text-3xl font-bold shadow-2xl border-2 border-emerald-400/40 relative z-10"></div>
+      </div>
+      <div class="flex items-center gap-6">
+        <button id="muteCallBtn" type="button" class="w-13 h-13 p-3.5 rounded-full bg-white/15 hover:bg-white/25 transition">
+          <i data-lucide="mic" class="w-6 h-6"></i>
+        </button>
+        <button id="endCallBtn" type="button" class="w-15 h-15 p-4 rounded-full bg-red-500 hover:bg-red-600 transition shadow-lg">
+          <i data-lucide="phone-off" class="w-7 h-7"></i>
+        </button>
+        <button id="speakerCallBtn" type="button" class="w-13 h-13 p-3.5 rounded-full bg-white/15 hover:bg-white/25 transition">
+          <i data-lucide="volume-2" class="w-6 h-6"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- STATUS STORY VIEWER MODAL -->
+    <div id="statusModal" class="hidden absolute inset-0 z-40 flex-col justify-between p-4 text-white bg-slate-950">
+      <div class="space-y-3">
+        <div class="w-full h-1 bg-white/25 rounded-full overflow-hidden">
+          <div id="statusProgressBar" class="h-full bg-emerald-400 transition-all duration-100" style="width: 0%;"></div>
+        </div>
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2.5">
+            <div id="statusViewerAvatar" class="w-9 h-9 rounded-full flex items-center justify-center font-bold text-sm"></div>
+            <div>
+              <p id="statusViewerName" class="text-sm font-semibold"></p>
+              <p id="statusViewerTime" class="text-[11px] text-white/70"></p>
+            </div>
+          </div>
+          <button id="closeStatusBtn" type="button" class="p-2 rounded-full hover:bg-white/10">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+      </div>
+      <div class="flex-1 flex items-center justify-center px-6 text-center">
+        <p id="statusViewerText" class="text-xl font-medium leading-relaxed"></p>
+      </div>
+      <div class="text-center text-xs text-white/60 pb-2">দেখার পর স্ট্যাটাস মুছে যাবে</div>
+    </div>
+
+    <!-- GENERIC IN-APP MODAL -->
+    <div id="actionModal" class="hidden absolute inset-0 z-30 bg-black/50 items-center justify-center p-4">
+      <div class="w-full max-w-sm rounded-2xl p-5 shadow-xl space-y-4" style="background-color: var(--dma-surface); color: var(--dma-text);">
+        <div class="flex items-center justify-between">
+          <h3 id="modalTitle" class="text-base font-bold"></h3>
+          <button id="closeModalBtn" type="button" class="p-1 rounded-full" style="color: var(--dma-muted);">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+        <div id="modalBody" class="space-y-3 text-sm"></div>
+      </div>
+    </div>
+
+    <!-- TOAST -->
+    <div id="toast" class="hidden absolute bottom-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full text-xs font-medium text-white bg-slate-900/90 shadow-lg whitespace-nowrap"></div>
+  </div>
+
+  <script>
+    (function () {
+      const state = {
+        dark: false,
+        activeTab: 'chats',
+        filter: 'all',
+        search: '',
+        activeChatId: null,
+        userName: 'আপনি (DMA ইউজার)',
+        autoDeleteSeconds: 10, // 5, 10, or 0 (on exit)
+        wipeOnExit: true,
+        myStatus: null,
+        chats: [
+          {
+            id: 'c1',
+            name: 'রাফি আহমেদ',
+            initials: 'রা',
+            color: '#0d9488',
+            isGroup: false,
+            online: true,
+            lastSeen: 'লাইভ অনলাইন',
+            unread: 2,
+            messages: [
+              { id: 'm1', sender: 'them', text: 'হাই! এই মেসেজটা সিন করার ১০ সেকেন্ড পর অটো-ডিলিট হবে।', time: 'এইমাত্র' },
+              { id: 'm2', sender: 'them', text: 'রিপ্লাই দিয়ে টেস্ট করে দেখো!', time: 'এইমাত্র' }
+            ]
+          },
+          {
+            id: 'c2',
+            name: 'DMA লাইভ গ্রুপ',
+            initials: 'DG',
+            color: '#2563eb',
+            isGroup: true,
+            online: true,
+            lastSeen: 'রাফি, তানিয়া ও আপনি • লাইভ',
+            unread: 1,
+            messages: [
+              { id: 'm3', sender: 'them', author: 'তানিয়া', text: 'সবাই অনলাইনে আছো? জিরো-মেমোরি চ্যাট চালু হয়েছে।', time: 'এইমাত্র' }
+            ]
+          },
+          {
+            id: 'c3',
+            name: 'তানিয়া ইসলাম',
+            initials: 'তা',
+            color: '#db2777',
+            isGroup: false,
+            online: true,
+            lastSeen: 'লাইভ অনলাইন',
+            unread: 0,
+            messages: []
+          },
+          {
+            id: 'c4',
+            name: 'মাহমুদ হাসান',
+            initials: 'মা',
+            color: '#d97706',
+            isGroup: false,
+            online: false,
+            lastSeen: 'অফলাইন',
+            unread: 0,
+            messages: []
+          }
+        ],
+        statuses: [
+          { id: 's1', name: 'রাফি আহমেদ', initials: 'রা', color: '#0d9488', time: 'লাইভ', text: 'DMA Communication লাইভ মোডে কোনো মেমোরি খরচ হয় না! ⚡' },
+          { id: 's2', name: 'তানিয়া ইসলাম', initials: 'তা', color: '#db2777', time: 'লাইভ', text: 'দেখার সাথে সাথেই স্ট্যাটাস ভ্যানিশ! 🔥' }
+        ],
+        calls: []
+      };
+
+      const autoReplies = [
+        'সিন করেছি! এই মেসেজও কয়েক সেকেন্ড পর মুছে যাবে।',
+        'দারুণ স্পিড! কোনো স্টোরেজ খরচ হচ্ছে না।',
+        'ঠিক আছে, লাইভে কথা হচ্ছে!',
+        'বুঝতে পেরেছি, মেসেজ ভ্যানিশ হয়ে যাবে এখনই।'
+      ];
+
+      let callInterval = null;
+      let statusTimer = null;
+
+      try {
+        if (localStorage.getItem('dma_dark') === '1') {
+          state.dark = true;
+          document.documentElement.classList.add('dark');
+        }
+      } catch (e) {}
+
+      const el = (id) => document.getElementById(id);
+
+      function showToast(msg) {
+        const t = el('toast');
+        t.textContent = msg;
+        t.classList.remove('hidden');
+        clearTimeout(t._tid);
+        t._tid = setTimeout(() => t.classList.add('hidden'), 2400);
+      }
+
+      function nowTime() {
+        const d = new Date();
+        return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+      }
+
+      function renderIcons() {
+        if (window.lucide) window.lucide.createIcons();
+      }
+
+      function updateTimerBadges() {
+        const label = state.autoDeleteSeconds === 5 ? '৫ সেকেন্ড' : state.autoDeleteSeconds === 10 ? '১০ সেকেন্ড' : 'এক্সিটে';
+        const short = state.autoDeleteSeconds === 0 ? 'Exit' : `${state.autoDeleteSeconds}s`;
+        el('globalTimerBadge').textContent = label;
+        el('chatTimerLabel').textContent = short;
+        el('stripTimerText').textContent = label;
+      }
+
+      function updateUnreadBadge() {
+        const total = state.chats.reduce((acc, c) => acc + c.unread, 0);
+        const badge = el('unreadTotalBadge');
+        if (total > 0) {
+          badge.textContent = total;
+          badge.classList.remove('hidden');
+        } else {
+          badge.classList.add('hidden');
+        }
+      }
+
+      function renderTabs() {
+        document.querySelectorAll('.nav-tab').forEach((btn) => {
+          const isActive = btn.dataset.tab === state.activeTab;
+          const pill = btn.querySelector('.nav-pill');
+          if (isActive) {
+            btn.style.color = '#00a884';
+            pill.style.backgroundColor = state.dark ? 'rgba(0, 168, 132, 0.2)' : 'rgba(0, 168, 132, 0.14)';
+          } else {
+            btn.style.color = 'var(--dma-muted)';
+            pill.style.backgroundColor = 'transparent';
+          }
+        });
+
+        el('searchBarWrap').classList.toggle('hidden', state.activeTab !== 'chats');
+        const fabIcon = el('fabIcon');
+        if (state.activeTab === 'chats') {
+          fabIcon.setAttribute('data-lucide', 'message-square-plus');
+        } else if (state.activeTab === 'status') {
+          fabIcon.setAttribute('data-lucide', 'pencil');
+        } else {
+          fabIcon.setAttribute('data-lucide', 'phone-call');
+        }
+        renderTabContent();
+      }
+
+      function renderFilterChips() {
+        document.querySelectorAll('.filter-chip').forEach((chip) => {
+          const active = chip.dataset.filter === state.filter;
+          chip.style.backgroundColor = active ? '#00a884' : 'var(--dma-surface-alt)';
+          chip.style.color = active ? '#ffffff' : 'var(--dma-muted)';
+        });
+      }
+
+      function renderTabContent() {
+        const container = el('tabContent');
+        if (state.activeTab === 'chats') {
+          renderFilterChips();
+          const q = state.search.trim().toLowerCase();
+          const list = state.chats.filter((c) => {
+            if (state.filter === 'unread' && c.unread === 0) return false;
+            if (state.filter === 'group' && !c.isGroup) return false;
+            if (q && !c.name.toLowerCase().includes(q)) return false;
+            return true;
+          });
+
+          if (list.length === 0) {
+            container.innerHTML = `
+              <div class="h-full flex flex-col items-center justify-center p-8 text-center" style="color: var(--dma-muted);">
+                <i data-lucide="message-circle-off" class="w-10 h-10 mb-2 opacity-50"></i>
+                <p class="text-sm font-medium">কোনো লাইভ চ্যাট পাওয়া যায়নি</p>
+              </div>`;
+          } else {
+            container.innerHTML = list.map((c) => {
+              const last = c.messages[c.messages.length - 1];
+              const preview = last ? (last.author ? `${last.author}: ${last.text}` : last.text) : 'লাইভ চ্যাট শুরু করতে ট্যাপ করুন';
+              const time = last ? last.time : (c.online ? 'অনলাইন' : '');
+              return `
+                <button type="button" data-chat-id="${c.id}" class="chat-row w-full px-4 py-3 flex items-center gap-3 text-left border-b transition hover:opacity-90" style="border-color: var(--dma-border);">
+                  <div class="relative shrink-0">
+                    <div class="w-12 h-12 rounded-full flex items-center justify-center text-white font-semibold text-base" style="background-color: ${c.color};">
+                      ${c.initials}
+                    </div>
+                    ${c.online ? '<span class="absolute bottom-0 right-0 w-3.5 h-3.5 rounded-full bg-emerald-500 border-2" style="border-color: var(--dma-surface);"></span>' : ''}
+                  </div>
+                  <div class="flex-1 min-w-0">
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="font-semibold text-sm truncate">${c.name}</span>
+                      <span class="text-[11px] shrink-0" style="color: ${c.unread > 0 ? '#00a884' : 'var(--dma-muted)'};">${time}</span>
+                    </div>
+                    <div class="flex items-center justify-between gap-2 mt-0.5">
+                      <p class="text-xs truncate" style="color: var(--dma-muted);">
+                        ${last && last.sender === 'me' ? '<span class="text-sky-500 font-semibold mr-0.5">✓✓</span>' : ''}${preview}
+                      </p>
+                      ${c.unread > 0 ? `<span class="min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-bold text-white flex items-center justify-center shrink-0" style="background-color: #00a884;">${c.unread}</span>` : ''}
+                    </div>
+                  </div>
+                </button>
+              `;
+            }).join('');
+          }
+        } else if (state.activeTab === 'status') {
+          container.innerHTML = `
+            <div class="p-4 space-y-4">
+              <button id="myStatusCard" type="button" class="w-full flex items-center gap-3 text-left">
+                <div class="relative">
+                  <div class="w-12 h-12 rounded-full flex items-center justify-center text-white font-bold" style="background-color: #008069;">আমি</div>
+                  <span class="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full text-white flex items-center justify-center border-2" style="background-color: #00a884; border-color: var(--dma-surface);">
+                    <i data-lucide="plus" class="w-3 h-3"></i>
+                  </span>
+                </div>
+                <div>
+                  <p class="text-sm font-semibold">আমার লাইভ স্ট্যাটাস</p>
+                  <p class="text-xs" style="color: var(--dma-muted);">${state.myStatus ? state.myStatus.text : 'নতুন স্ট্যাটাস যোগ করুন (দেখার পর মুছে যাবে)'}</p>
+                </div>
+              </button>
+              <p class="text-xs font-semibold uppercase tracking-wider pt-2" style="color: var(--dma-muted);">সক্রিয় স্ট্যাটাস</p>
+              ${state.statuses.length === 0 ? '<p class="text-xs py-4 text-center" style="color: var(--dma-muted);">সব স্ট্যাটাস দেখা শেষ ও মুছে গেছে</p>' : `
+              <div class="space-y-3">
+                ${state.statuses.map((s) => `
+                  <button type="button" data-status-id="${s.id}" class="status-row w-full flex items-center gap-3 text-left">
+                    <div class="p-0.5 rounded-full border-2 border-emerald-500">
+                      <div class="w-11 h-11 rounded-full flex items-center justify-center text-white font-semibold text-sm" style="background-color: ${s.color};">${s.initials}</div>
+                    </div>
+                    <div>
+                      <p class="text-sm font-semibold">${s.name}</p>
+                      <p class="text-xs" style="color: var(--dma-muted);">${s.time}</p>
+                    </div>
+                  </button>
+                `).join('')}
+              </div>`}
+            </div>
+          `;
+        } else if (state.activeTab === 'calls') {
+          if (state.calls.length === 0) {
+            container.innerHTML = `
+              <div class="h-full flex flex-col items-center justify-center p-8 text-center space-y-2" style="color: var(--dma-muted);">
+                <i data-lucide="phone-off" class="w-10 h-10 opacity-40"></i>
+                <p class="text-sm font-medium">কোনো কল হিস্ট্রি জমে নেই</p>
+                <p class="text-xs opacity-80">কল শেষ হওয়ার ১০ সেকেন্ড পর সব তথ্য স্বয়ংক্রিয়ভাবে মুছে যায়</p>
+              </div>`;
+          } else {
+            container.innerHTML = `
+              <div class="divide-y" style="border-color: var(--dma-border);">
+                ${state.calls.map((k) => `
+                  <div class="px-4 py-3 flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-3 min-w-0">
+                      <div class="w-11 h-11 rounded-full flex items-center justify-center text-white font-semibold text-sm shrink-0" style="background-color: ${k.color};">${k.initials}</div>
+                      <div class="min-w-0">
+                        <p class="text-sm font-semibold truncate">${k.name}</p>
+                        <p class="text-xs flex items-center gap-1 text-emerald-500">
+                          <i data-lucide="timer" class="w-3.5 h-3.5"></i>
+                          <span>${k.expiresIn} সেকেন্ড পর মুছে যাবে</span>
+                        </p>
+                      </div>
+                    </div>
+                    <button type="button" data-call-name="${k.name}" data-call-initials="${k.initials}" data-call-color="${k.color}" data-call-type="${k.type}" class="quick-call-btn p-2 rounded-full transition" style="color: #00a884;">
+                      <i data-lucide="${k.type === 'video' ? 'video' : 'phone'}" class="w-5 h-5"></i>
+                    </button>
+                  </div>
+                `).join('')}
+              </div>
+            `;
+          }
+        }
+        updateUnreadBadge();
+        renderIcons();
+      }
+
+      // Ephemeral countdown ticker (runs every 1s)
+      setInterval(() => {
+        let changed = false;
+
+        // Tick messages in active chat or already-seen messages
+        state.chats.forEach((chat) => {
+          const beforeLen = chat.messages.length;
+          chat.messages = chat.messages.filter((m) => {
+            if (typeof m.ttl === 'number') {
+              m.ttl -= 1;
+              if (m.ttl <= 0) {
+                changed = true;
+                return false;
+              }
+              if (state.activeChatId === chat.id) changed = true;
+            }
+            return true;
+          });
+          if (chat.messages.length !== beforeLen) changed = true;
+        });
+
+        // Tick temporary call logs (10s auto-wipe)
+        if (state.calls.length > 0) {
+          state.calls = state.calls.filter((k) => {
+            k.expiresIn -= 1;
+            return k.expiresIn > 0;
+          });
+          if (state.activeTab === 'calls') renderTabContent();
+        }
+
+        if (changed) {
+          if (state.activeChatId) renderMessages();
+          renderTabContent();
+        }
+      }, 1000);
+
+      function startSeenCountdowns(chat) {
+        if (state.autoDeleteSeconds <= 0) return;
+        chat.messages.forEach((m) => {
+          if (m.ttl === undefined) {
+            m.ttl = state.autoDeleteSeconds;
+          }
+        });
+      }
+
+      function openChat(chatId) {
+        const chat = state.chats.find((c) => c.id === chatId);
+        if (!chat) return;
+        state.activeChatId = chatId;
+        chat.unread = 0;
+        startSeenCountdowns(chat);
+
+        el('chatHeaderAvatar').textContent = chat.initials;
+        el('chatHeaderAvatar').style.backgroundColor = chat.color;
+        el('chatHeaderName').textContent = chat.name;
+        el('chatHeaderStatus').textContent = chat.lastSeen;
+
+        el('chatView').classList.remove('hidden');
+        el('chatView').classList.add('flex');
+        renderMessages();
+        renderTabContent();
+        el('messageInput').focus();
+      }
+
+      function renderMessages() {
+        const chat = state.chats.find((c) => c.id === state.activeChatId);
+        if (!chat) return;
+        const box = el('messagesContainer');
+        if (chat.messages.length === 0) {
+          box.innerHTML = `
+            <div class="h-full flex flex-col items-center justify-center text-center px-6" style="color: var(--dma-muted);">
+              <div class="w-12 h-12 rounded-full bg-emerald-500/15 text-emerald-600 flex items-center justify-center mb-2">
+                <i data-lucide="zap" class="w-6 h-6"></i>
+              </div>
+              <p class="text-xs font-medium">কোনো পুরনো মেসেজ নেই। যা পাঠাবেন তা সিন হওয়ার পর অটো-ডিলিট হবে।</p>
+            </div>`;
+          renderIcons();
+          return;
+        }
+        box.innerHTML = chat.messages.map((m) => {
+          const isMe = m.sender === 'me';
+          const ttlBadge = typeof m.ttl === 'number'
+            ? `<span class="text-amber-600 dark:text-amber-400 font-semibold">⏳ ${m.ttl}s</span>`
+            : `<span>সিন হলেই মুছবে</span>`;
+          return `
+            <div class="flex ${isMe ? 'justify-end' : 'justify-start'}">
+              <div class="max-w-[78%] rounded-2xl px-3.5 py-2 shadow-sm text-sm leading-relaxed ${isMe ? 'rounded-tr-sm' : 'rounded-tl-sm'}" style="background-color: ${isMe ? 'var(--dma-bubble-out)' : 'var(--dma-bubble-in)'}; color: var(--dma-text);">
+                ${m.author ? `<p class="text-[11px] font-bold text-emerald-600 mb-0.5">${m.author}</p>` : ''}
+                <p class="break-words">${m.text}</p>
+                <div class="flex items-center justify-end gap-2 mt-1 text-[10px]" style="color: var(--dma-muted);">
+                  ${ttlBadge}
+                  <span>${m.time}</span>
+                  ${isMe ? '<span class="text-sky-500 font-bold">✓✓</span>' : ''}
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+        box.scrollTop = box.scrollHeight;
+      }
+
+      function sendMessage(customText) {
+        const input = el('messageInput');
+        const text = (customText !== undefined ? customText : input.value).trim();
+        if (!text || !state.activeChatId) return;
+        const chat = state.chats.find((c) => c.id === state.activeChatId);
+        if (!chat) return;
+
+        chat.messages.push({
+          id: 'm_' + Date.now(),
+          sender: 'me',
+          text,
+          time: nowTime(),
+          ttl: state.autoDeleteSeconds > 0 ? state.autoDeleteSeconds : undefined
+        });
+
+        if (customText === undefined) input.value = '';
+        el('emojiTray').classList.add('hidden');
+        renderMessages();
+        renderTabContent();
+
+        const targetId = chat.id;
+        el('chatHeaderStatus').textContent = 'লাইভ টাইপ করছে...';
+        setTimeout(() => {
+          const targetChat = state.chats.find((c) => c.id === targetId);
+          if (!targetChat) return;
+          const reply = autoReplies[Math.floor(Math.random() * autoReplies.length)];
+          const isOpen = state.activeChatId === targetId;
+          targetChat.messages.push({
+            id: 'r_' + Date.now(),
+            sender: 'them',
+            author: targetChat.isGroup ? 'রাফি' : undefined,
+            text: reply,
+            time: nowTime(),
+            ttl: (isOpen && state.autoDeleteSeconds > 0) ? state.autoDeleteSeconds : undefined
+          });
+          if (isOpen) {
+            el('chatHeaderStatus').textContent = targetChat.lastSeen;
+            renderMessages();
+          } else {
+            targetChat.unread += 1;
+          }
+          renderTabContent();
+        }, 1100);
+      }
+
+      function startCall(name, initials, color, type) {
+        el('callTypeLabel').textContent = type === 'video' ? 'DMA লাইভ ভিডিও কল' : 'DMA লাইভ অডিও কল';
+        el('callContactName').textContent = name;
+        el('callAvatar').textContent = initials;
+        el('callAvatar').style.backgroundColor = color;
+        el('callTimer').textContent = 'রিং হচ্ছে...';
+        el('callModal').classList.remove('hidden');
+        el('callModal').classList.add('flex');
+
+        state._pendingCall = { name, initials, color, type };
+
+        let sec = 0;
+        clearInterval(callInterval);
+        setTimeout(() => {
+          if (el('callModal').classList.contains('hidden')) return;
+          callInterval = setInterval(() => {
+            sec += 1;
+            const mm = String(Math.floor(sec / 60)).padStart(2, '0');
+            const ss = String(sec % 60).padStart(2, '0');
+            el('callTimer').textContent = `${mm}:${ss}`;
+          }, 1000);
+        }, 1200);
+      }
+
+      function endCall() {
+        clearInterval(callInterval);
+        el('callModal').classList.add('hidden');
+        el('callModal').classList.remove('flex');
+        if (state._pendingCall) {
+          state.calls.unshift({
+            id: 'k_' + Date.now(),
+            ...state._pendingCall,
+            expiresIn: 10
+          });
+          state._pendingCall = null;
+          if (state.activeTab === 'calls') renderTabContent();
+        }
+        showToast('কল শেষ • ১০ সেকেন্ড পর হিস্ট্রি মুছে যাবে');
+      }
+
+      function openStatusViewer(statusObj) {
+        el('statusViewerAvatar').textContent = statusObj.initials;
+        el('statusViewerAvatar').style.backgroundColor = statusObj.color;
+        el('statusViewerName').textContent = statusObj.name;
+        el('statusViewerTime').textContent = statusObj.time;
+        el('statusViewerText').textContent = statusObj.text;
+        el('statusProgressBar').style.width = '0%';
+        el('statusModal').classList.remove('hidden');
+        el('statusModal').classList.add('flex');
+
+        state._viewingStatusId = statusObj.id;
+        let pct = 0;
+        clearInterval(statusTimer);
+        statusTimer = setInterval(() => {
+          pct += 2.5;
+          el('statusProgressBar').style.width = pct + '%';
+          if (pct >= 100) closeStatusViewer();
+        }, 100);
+      }
+
+      function closeStatusViewer() {
+        clearInterval(statusTimer);
+        el('statusModal').classList.add('hidden');
+        el('statusModal').classList.remove('flex');
+        if (state._viewingStatusId) {
+          if (state._viewingStatusId === 'my_s') {
+            state.myStatus = null;
+          } else {
+            state.statuses = state.statuses.filter((s) => s.id !== state._viewingStatusId);
+          }
+          state._viewingStatusId = null;
+          if (state.activeTab === 'status') renderTabContent();
+          showToast('সিন করা স্ট্যাটাস মুছে গেছে');
+        }
+      }
+
+      function openModal(title, html) {
+        el('modalTitle').textContent = title;
+        el('modalBody').innerHTML = html;
+        el('actionModal').classList.remove('hidden');
+        el('actionModal').classList.add('flex');
+        renderIcons();
+      }
+
+      function closeModal() {
+        el('actionModal').classList.add('hidden');
+        el('actionModal').classList.remove('flex');
+      }
+
+      function openTimerSettingsModal() {
+        openModal('অটো-ডিলিট ও লাইভ সেটিংস', `
+          <div class="space-y-2">
+            <p class="text-xs font-semibold" style="color: var(--dma-muted);">মেসেজ সিন হওয়ার কতক্ষণ পর ডিলিট হবে?</p>
+            <div class="grid grid-cols-3 gap-2">
+              <button type="button" data-sec="5" class="sec-opt py-2 rounded-xl border text-xs font-semibold" style="border-color: var(--dma-border); ${state.autoDeleteSeconds === 5 ? 'background-color:#00a884;color:#fff;' : ''}">৫ সেকেন্ড</button>
+              <button type="button" data-sec="10" class="sec-opt py-2 rounded-xl border text-xs font-semibold" style="border-color: var(--dma-border); ${state.autoDeleteSeconds === 10 ? 'background-color:#00a884;color:#fff;' : ''}">১০ সেকেন্ড</button>
+              <button type="button" data-sec="0" class="sec-opt py-2 rounded-xl border text-xs font-semibold" style="border-color: var(--dma-border); ${state.autoDeleteSeconds === 0 ? 'background-color:#00a884;color:#fff;' : ''}">বের হলেই</button>
+            </div>
+          </div>
+          <label class="flex items-center justify-between p-3 rounded-xl" style="background-color: var(--dma-surface-alt);">
+            <span class="text-xs font-medium">চ্যাট থেকে বের হলেই সব মেসেজ মুছুন</span>
+            <input id="wipeExitToggle" type="checkbox" ${state.wipeOnExit ? 'checked' : ''} class="w-4 h-4 accent-emerald-600" />
+          </label>
+          <button id="saveSettingsBtn" type="button" class="w-full py-2.5 rounded-xl text-white font-semibold" style="background-color: #00a884;">সেভ করুন</button>
+        `);
+        document.querySelectorAll('.sec-opt').forEach((b) => {
+          b.addEventListener('click', () => {
+            state.autoDeleteSeconds = Number(b.dataset.sec);
+            openTimerSettingsModal();
+          });
+        });
+        el('saveSettingsBtn').addEventListener('click', () => {
+          state.wipeOnExit = el('wipeExitToggle').checked;
+          updateTimerBadges();
+          if (state.activeChatId) {
+            const chat = state.chats.find((c) => c.id === state.activeChatId);
+            if (chat) startSeenCountdowns(chat);
+            renderMessages();
+          }
+          closeModal();
+          showToast('লাইভ টাইমার আপডেট হয়েছে');
+        });
+      }
+
+      function wipeEverythingNow() {
+        state.chats.forEach((c) => {
+          c.messages = [];
+          c.unread = 0;
+        });
+        state.calls = [];
+        state.myStatus = null;
+        if (state.activeChatId) renderMessages();
+        renderTabContent();
+        showToast('সব মেসেজ ও হিস্ট্রি সম্পূর্ণ মুছে ফেলা হয়েছে');
+      }
+
+      // Event Listeners
+      el('themeToggleBtn').addEventListener('click', () => {
+        state.dark = !state.dark;
+        document.documentElement.classList.toggle('dark', state.dark);
+        try { localStorage.setItem('dma_dark', state.dark ? '1' : '0'); } catch (e) {}
+        renderTabs();
+      });
+
+      el('wipeAllBtn').addEventListener('click', wipeEverythingNow);
+      el('profileBtn').addEventListener('click', openTimerSettingsModal);
+      el('timerQuickBtn').addEventListener('click', openTimerSettingsModal);
+      el('chatTimerPill').addEventListener('click', openTimerSettingsModal);
+
+      document.querySelectorAll('.nav-tab').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.activeTab = btn.dataset.tab;
+          renderTabs();
+        });
+      });
+
+      document.querySelectorAll('.filter-chip').forEach((chip) => {
+        chip.addEventListener('click', () => {
+          state.filter = chip.dataset.filter;
+          renderTabContent();
+        });
+      });
+
+      el('searchInput').addEventListener('input', (e) => {
+        state.search = e.target.value;
+        el('clearSearchBtn').classList.toggle('hidden', !state.search);
+        renderTabContent();
+      });
+
+      el('clearSearchBtn').addEventListener('click', () => {
+        state.search = '';
+        el('searchInput').value = '';
+        el('clearSearchBtn').classList.add('hidden');
+        renderTabContent();
+      });
+
+      el('tabContent').addEventListener('click', (e) => {
+        const chatRow = e.target.closest('.chat-row');
+        if (chatRow) return openChat(chatRow.dataset.chatId);
+
+        const statusRow = e.target.closest('.status-row');
+        if (statusRow) {
+          const s = state.statuses.find((item) => item.id === statusRow.dataset.statusId);
+          if (s) openStatusViewer(s);
+          return;
+        }
+
+        if (e.target.closest('#myStatusCard')) {
+          if (state.myStatus) {
+            openStatusViewer(state.myStatus);
+          } else {
+            el('fabBtn').click();
+          }
+          return;
+        }
+
+        const callBtn = e.target.closest('.quick-call-btn');
+        if (callBtn) {
+          startCall(callBtn.dataset.callName, callBtn.dataset.callInitials, callBtn.dataset.callColor, callBtn.dataset.callType);
+        }
+      });
+
+      el('backToListBtn').addEventListener('click', () => {
+        if (state.wipeOnExit && state.activeChatId) {
+          const chat = state.chats.find((c) => c.id === state.activeChatId);
+          if (chat && chat.messages.length > 0) {
+            chat.messages = [];
+            showToast('বের হওয়ায় চ্যাটের সব মেসেজ মুছে গেছে');
+          }
+        }
+        state.activeChatId = null;
+        el('chatView').classList.add('hidden');
+        el('chatView').classList.remove('flex');
+        renderTabContent();
+      });
+
+      el('sendMsgBtn').addEventListener('click', () => sendMessage());
+      el('messageInput').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') sendMessage();
+      });
+
+      el('emojiToggleBtn').addEventListener('click', () => {
+        el('emojiTray').classList.toggle('hidden');
+      });
+
+      el('emojiTray').addEventListener('click', (e) => {
+        const btn = e.target.closest('.emoji-btn');
+        if (!btn) return;
+        el('messageInput').value += btn.textContent;
+        el('messageInput').focus();
+      });
+
+      el('attachBtn').addEventListener('click', () => {
+        openModal('লাইভ অ্যাটাচমেন্ট পাঠান', `
+          <div class="grid grid-cols-3 gap-3 text-center">
+            <button type="button" data-attach="📷 লাইভ ছবি (অটো-ডিলিট হবে)" class="attach-opt p-3 rounded-xl border hover:opacity-80" style="border-color: var(--dma-border);">
+              <div class="text-2xl mb-1">📷</div><div class="text-xs font-medium">ছবি</div>
+            </button>
+            <button type="button" data-attach="📄 লাইভ ফাইল (অটো-ডিলিট হবে)" class="attach-opt p-3 rounded-xl border hover:opacity-80" style="border-color: var(--dma-border);">
+              <div class="text-2xl mb-1">📄</div><div class="text-xs font-medium">ডকুমেন্ট</div>
+            </button>
+            <button type="button" data-attach="📍 লাইভ লোকেশন (ঢাকা)" class="attach-opt p-3 rounded-xl border hover:opacity-80" style="border-color: var(--dma-border);">
+              <div class="text-2xl mb-1">📍</div><div class="text-xs font-medium">লোকেশন</div>
+            </button>
+          </div>
+        `);
+        document.querySelectorAll('.attach-opt').forEach((opt) => {
+          opt.addEventListener('click', () => {
+            closeModal();
+            sendMessage(opt.dataset.attach);
+          });
+        });
+      });
+
+      el('voiceCallBtn').addEventListener('click', () => {
+        const chat = state.chats.find((c) => c.id === state.activeChatId);
+        if (chat) startCall(chat.name, chat.initials, chat.color, 'audio');
+      });
+
+      el('videoCallBtn').addEventListener('click', () => {
+        const chat = state.chats.find((c) => c.id === state.activeChatId);
+        if (chat) startCall(chat.name, chat.initials, chat.color, 'video');
+      });
+
+      el('endCallBtn').addEventListener('click', endCall);
+      el('muteCallBtn').addEventListener('click', () => showToast('মাইক্রোফোন টগল করা হয়েছে'));
+      el('speakerCallBtn').addEventListener('click', () => showToast('স্পিকার টগল করা হয়েছে'));
+      el('closeStatusBtn').addEventListener('click', closeStatusViewer);
+      el('closeModalBtn').addEventListener('click', closeModal);
+
+      el('fabBtn').addEventListener('click', () => {
+        if (state.activeTab === 'chats') {
+          openModal('নতুন লাইভ চ্যাট', `
+            <input id="newChatName" type="text" placeholder="কন্টাক্টের নাম লিখুন..." class="w-full px-3 py-2 rounded-xl border outline-none" style="background-color: var(--dma-surface-alt); border-color: var(--dma-border);" />
+            <label class="flex items-center gap-2 text-xs">
+              <input id="newChatGroup" type="checkbox" class="rounded" />
+              <span>গ্রুপ চ্যাট হিসেবে তৈরি করুন</span>
+            </label>
+            <button id="createChatBtn" type="button" class="w-full py-2.5 rounded-xl text-white font-semibold" style="background-color: #00a884;">চ্যাট খুলুন</button>
+          `);
+          el('createChatBtn').addEventListener('click', () => {
+            const name = el('newChatName').value.trim();
+            if (!name) return;
+            const colors = ['#0d9488', '#2563eb', '#9333ea', '#e11d48', '#d97706'];
+            const newChat = {
+              id: 'c_' + Date.now(),
+              name,
+              initials: name.slice(0, 2).toUpperCase(),
+              color: colors[Math.floor(Math.random() * colors.length)],
+              isGroup: el('newChatGroup').checked,
+              online: true,
+              lastSeen: 'লাইভ অনলাইন',
+              unread: 0,
+              messages: []
+            };
+            state.chats.unshift(newChat);
+            closeModal();
+            openChat(newChat.id);
+          });
+        } else if (state.activeTab === 'status') {
+          openModal('নতুন লাইভ স্ট্যাটাস', `
+            <textarea id="newStatusText" rows="3" placeholder="আপনার মনের কথা লিখুন..." class="w-full px-3 py-2 rounded-xl border outline-none" style="background-color: var(--dma-surface-alt); border-color: var(--dma-border);"></textarea>
+            <button id="postStatusBtn" type="button" class="w-full py-2.5 rounded-xl text-white font-semibold" style="background-color: #00a884;">প্রকাশ করুন</button>
+          `);
+          el('postStatusBtn').addEventListener('click', () => {
+            const text = el('newStatusText').value.trim();
+            if (!text) return;
+            state.myStatus = {
+              id: 'my_s',
+              name: state.userName,
+              initials: 'আমি',
+              color: '#008069',
+              time: 'লাইভ',
+              text
+            };
+            closeModal();
+            renderTabContent();
+            showToast('লাইভ স্ট্যাটাস যোগ হয়েছে');
+          });
+        } else {
+          const first = state.chats[0];
+          if (first) startCall(first.name, first.initials, first.color, 'audio');
+        }
+      });
+
+      updateTimerBadges();
+      renderTabs();
+      renderIcons();
+    })();
+  </script>
+</body>
+</html>
